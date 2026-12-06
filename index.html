@@ -192,8 +192,8 @@ function render(){
       + '<td class="num">'+(i+1)+'</td>'
       + '<td><input class="num-input" type="text" inputmode="numeric" autocomplete="off" value="'+esc(r.n)+'" data-i="'+i+'" aria-label="رقم المسطرة"></td>'
       + '<td><select class="status" data-i="'+i+'" aria-label="الحالة">'
-      +   '<option value="0"'+(r.s ? "" : " selected")+'>لم يتم</option>'
-      +   '<option value="1"'+(r.s ? " selected" : "")+'>تم</option>'
+      +   '<option value="0"'+(r.s ? "" : " selected")+'>غير منجز</option>'
+      +   '<option value="1"'+(r.s ? " selected" : "")+'>منجز</option>'
       + '</select></td>'
       + '<td><button class="row-del" data-i="'+i+'" title="حذف السطر">حذف</button></td>'
       + '</tr>'
@@ -269,7 +269,7 @@ function exportWord(){
     + '<style>body{font-family:Tahoma;direction:rtl;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #333;padding:6px;text-align:center;} th{background:#eee;}</style>'
     + '</head><body dir="rtl"><h2>مسطرة المتابعة</h2><table><tr><th>ت</th><th>رقم المسطرة</th><th>الحالة</th></tr>';
   for(var i=0;i<rows.length;i++){
-    h += '<tr><td>'+(i+1)+'</td><td>'+esc(rows[i].n)+'</td><td>'+(rows[i].s ? "تم" : "لم يتم")+'</td></tr>';
+    h += '<tr><td>'+(i+1)+'</td><td>'+esc(rows[i].n)+'</td><td>'+(rows[i].s ? "منجز" : "غير منجز")+'</td></tr>';
   }
   h += '</table></body></html>';
   var blob = new Blob(["﻿" + h], {type:"application/msword;charset=utf-8"});
