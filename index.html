@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مسطرة المتابعة</title>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --primary:#1a6b4a; --primary-d:#145538;
+  --border:#d9dee3; --text:#1f2937; --muted:#6b7280;
+  --done:#e7f6ee; --done-t:#1a6b4a; --notdone:#fdeeee; --notdone-t:#b91c1c;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:"Segoe UI", Tahoma, Arial, sans-serif;
+  background:var(--bg); color:var(--text); min-height:100vh;
+}
+header{
+  background:var(--primary); color:#fff; padding:14px 16px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  box-shadow:0 2px 6px rgba(0,0,0,.15); position:sticky; top:0; z-index:50;
+}
+header h1{font-size:19px; margin:0; font-weight:700;}
+.badge{
+  background:rgba(255,255,255,.18); border-radius:999px; padding:4px 12px;
+  font-size:13px; white-space:nowrap;
+}
+main{max-width:900px; margin:0 auto; padding:14px;}
+.card{
+  background:var(--card); border:1px solid var(--border); border-radius:12px;
+  padding:12px; margin-bottom:14px;
+}
+.stats{display:flex; gap:10px; flex-wrap:wrap;}
+.stat{flex:1; min-width:100px; text-align:center; padding:10px 6px; border-radius:10px; background:#f8fafc; border:1px solid var(--border);}
+.stat b{display:block; font-size:22px; margin-top:2px;}
+.stat span{font-size:13px; color:var(--muted);}
+.bar{height:8px; background:#e5e7eb; border-radius:99px; overflow:hidden; margin-top:10px;}
+.bar i{display:block; height:100%; width:0; background:var(--primary); transition:width .3s;}
+.toolbar{display:flex; gap:8px; flex-wrap:wrap;}
+button{
+  font-family:inherit; font-size:14px; font-weight:600; cursor:pointer;
+  border:none; border-radius:9px; padding:10px 14px; color:#fff; background:var(--primary);
+  transition:background .15s, transform .05s;
+}
+button:active{transform:scale(.97);}
+button:hover{background:var(--primary-d);}
+button.secondary{background:#374151;}
+button.secondary:hover{background:#1f2937;}
+button.danger{background:#b91c1c;}
+button.danger:hover{background:#991b1b;}
+button.ghost{background:#fff; color:var(--text); border:1px solid var(--border);}
+button.ghost:hover{background:#f3f4f6;}
+.table-wrap{overflow-x:auto; border-radius:12px; border:1px solid var(--border); background:var(--card);}
+table{width:100%; border-collapse:collapse; min-width:420px;}
+thead th{
+  background:#f8fafc; color:var(--muted); font-size:13px; font-weight:700;
+  padding:12px 10px; text-align:right; border-bottom:2px solid var(--border);
+}
+tbody td{padding:8px 10px; border-bottom:1px solid #eef1f4; vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+td.num{width:64px; color:var(--muted); font-size:13px; text-align:center;}
+input.num-input{
+  width:100%; min-width:130px; padding:9px 10px; font-size:15px; font-family:inherit;
+  border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text);
+}
+input.num-input:focus{outline:2px solid var(--primary); outline-offset:-1px; border-color:var(--primary);}
+select.status{
+  width:100%; min-width:130px; padding:9px 8px; font-size:15px; font-family:inherit;
+  border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer;
+}
+tr.done select.status{background:var(--done); color:var(--done-t); font-weight:700; border-color:#bfe6d2;}
+tr.notdone select.status{background:var(--notdone); color:var(--notdone-t); font-weight:700; border-color:#f3c1c1;}
+.row-del{
+  background:transparent; color:#b91c1c; border:1px solid #f3c1c1; border-radius:8px;
+  padding:7px 10px; font-size:13px;
+}
+.row-del:hover{background:var(--notdone);}
+.empty{padding:40px 16px; text-align:center; color:var(--muted); font-size:15px;}
+.saved{
+  position:fixed; bottom:16px; right:16px; background:#1f2937; color:#fff;
+  padding:9px 16px; border-radius:99px; font-size:13px; opacity:0; pointer-events:none;
+  transition:opacity .25s; z-index:99;
+}
+.saved.show{opacity:.95;}
+@media (max-width:600px){
+  header h1{font-size:16px;}
+  thead th{top:56px;}
+  button{padding:10px 12px; font-size:13px; flex:1;}
+  input.num-input, select.status{min-width:110px; font-size:16px;}
+  main{padding:10px;}
+}
+@media print{
+  header .toolbar, .toolbar, .saved, .row-del{display:none !important;}
+  body{background:#fff;}
+  thead th{position:static;}
+  .card{box-shadow:none;}
+}
+</style>
+<base target="_blank">
+</head>
+<body>
+
+<header>
+  <h1>مسطرة المتابعة</h1>
+  <span class="badge" id="autoBadge">الحفظ التلقائي مفعّل</span>
+</header>
+
+<main>
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><span>إجمالي الأسطر</span><b id="stTotal">0</b></div>
+      <div class="stat"><span>المنجَز</span><b id="stDone" style="color:var(--primary)">0</b></div>
+      <div class="stat"><span>المتبقّي</span><b id="stLeft" style="color:#b91c1c">0</b></div>
+    </div>
+    <div class="bar"><i id="progress"></i></div>
+  </div>
+
+  <div class="card toolbar">
+    <button id="btnAdd">إضافة سطر</button>
+    <button class="secondary" id="btnAddMany">إضافة عدة أسطر</button>
+    <button class="ghost" id="btnPdf">تصدير إلى PDF</button>
+    <button class="ghost" id="btnWord">تصدير إلى Word</button>
+    <button class="ghost" id="btnPrint">طباعة</button>
+    <button class="danger" id="btnClear">مسح الكل</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:60px">ت</th>
+          <th>رقم المسطرة</th>
+          <th>الحالة</th>
+          <th style="width:80px"></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="emptyMsg">لا توجد أسطر بعد — اضغط «إضافة سطر» للبدء</div>
+  </div>
+</main>
+
+<div class="saved" id="savedToast">تم الحفظ ✓</div>
+
+<script>
+(function(){
+"use strict";
+var KEY = "mastara_data_v1";
+var tbody = document.getElementById("tbody");
+var emptyMsg = document.getElementById("emptyMsg");
+var toast = document.getElementById("savedToast");
+var rows = []; // {n:"رقم", s:0|1}
+var saveTimer = null;
+
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(raw){ var d = JSON.parse(raw); if(Array.isArray(d)) rows = d; }
+  }catch(e){ rows = []; }
+}
+function save(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try{
+      localStorage.setItem(KEY, JSON.stringify(rows));
+      showToast();
+    }catch(e){
+      alert("تعذّر الحفظ: مساحة التخزين ممتلئة. صدّر ملف Word احتياطيًا ثم امسح بعض الأسطر.");
+    }
+  }, 250);
+}
+var toastT = null;
+function showToast(){
+  toast.classList.add("show");
+  clearTimeout(toastT);
+  toastT = setTimeout(function(){ toast.classList.remove("show"); }, 1200);
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
+  });
+}
+
+function render(){
+  var html = [];
+  for(var i=0;i<rows.length;i++){
+    var r = rows[i];
+    html.push(
+      '<tr class="'+(r.s ? "done" : "notdone")+'" data-i="'+i+'">'
+      + '<td class="num">'+(i+1)+'</td>'
+      + '<td><input class="num-input" type="text" inputmode="numeric" autocomplete="off" value="'+esc(r.n)+'" data-i="'+i+'" aria-label="رقم المسطرة"></td>'
+      + '<td><select class="status" data-i="'+i+'" aria-label="الحالة">'
+      +   '<option value="0"'+(r.s ? "" : " selected")+'>لم يتم</option>'
+      +   '<option value="1"'+(r.s ? " selected" : "")+'>تم</option>'
+      + '</select></td>'
+      + '<td><button class="row-del" data-i="'+i+'" title="حذف السطر">حذف</button></td>'
+      + '</tr>'
+    );
+  }
+  tbody.innerHTML = html.join("");
+  emptyMsg.style.display = rows.length ? "none" : "block";
+  updateStats();
+}
+
+function updateStats(){
+  var done = 0;
+  for(var i=0;i<rows.length;i++) if(rows[i].s) done++;
+  document.getElementById("stTotal").textContent = rows.length;
+  document.getElementById("stDone").textContent = done;
+  document.getElementById("stLeft").textContent = rows.length - done;
+  document.getElementById("progress").style.width = rows.length ? (done/rows.length*100)+"%" : "0";
+}
+
+tbody.addEventListener("input", function(e){
+  if(e.target.classList.contains("num-input")){
+    e.target.value = e.target.value.replace(/[^0-9]/g, "");
+    rows[e.target.dataset.i].n = e.target.value;
+    save();
+  }
+});
+tbody.addEventListener("change", function(e){
+  if(e.target.classList.contains("status")){
+    var i = e.target.dataset.i;
+    rows[i].s = e.target.value === "1" ? 1 : 0;
+    e.target.closest("tr").className = rows[i].s ? "done" : "notdone";
+    updateStats();
+    save();
+  }
+});
+tbody.addEventListener("click", function(e){
+  var b = e.target.closest(".row-del");
+  if(!b) return;
+  rows.splice(b.dataset.i, 1);
+  render();
+  save();
+});
+
+document.getElementById("btnAdd").addEventListener("click", function(){
+  rows.push({n:"", s:0});
+  render();
+  var inputs = tbody.querySelectorAll(".num-input");
+  if(inputs.length) inputs[inputs.length-1].focus();
+  save();
+});
+document.getElementById("btnAddMany").addEventListener("click", function(){
+  var v = prompt("كم سطرًا تريد إضافته؟", "10");
+  var n = parseInt(v, 10);
+  if(!n || n < 1) return;
+  if(n > 5000){ alert("الحد الأقصى في المرة الواحدة ٥٠٠٠ سطر."); return; }
+  for(var i=0;i<n;i++) rows.push({n:"", s:0});
+  render();
+  save();
+});
+document.getElementById("btnClear").addEventListener("click", function(){
+  if(!rows.length) return;
+  if(confirm("سيتم مسح جميع الأسطر نهائيًا. هل أنت متأكد؟")){
+    rows = [];
+    render();
+    save();
+  }
+});
+document.getElementById("btnPrint").addEventListener("click", function(){ window.print(); });
+document.getElementById("btnPdf").addEventListener("click", function(){ window.print(); });
+
+function exportWord(){
+  var h = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl"><head><meta charset="utf-8"><title>مسطرة المتابعة</title>'
+    + '<style>body{font-family:Tahoma;direction:rtl;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #333;padding:6px;text-align:center;} th{background:#eee;}</style>'
+    + '</head><body dir="rtl"><h2>مسطرة المتابعة</h2><table><tr><th>ت</th><th>رقم المسطرة</th><th>الحالة</th></tr>';
+  for(var i=0;i<rows.length;i++){
+    h += '<tr><td>'+(i+1)+'</td><td>'+esc(rows[i].n)+'</td><td>'+(rows[i].s ? "تم" : "لم يتم")+'</td></tr>';
+  }
+  h += '</table></body></html>';
+  var blob = new Blob(["﻿" + h], {type:"application/msword;charset=utf-8"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "مسطرة-المتابعة.doc";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+document.getElementById("btnWord").addEventListener("click", exportWord);
+
+load();
+if(!rows.length){ rows.push({n:"", s:0}); }
+render();
+})();
+</script>
+</body>
+</html>
