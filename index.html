@@ -18,14 +18,20 @@ body{
 }
 header{
   background:var(--primary); color:#fff; padding:14px 16px;
-  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
   box-shadow:0 2px 6px rgba(0,0,0,.15); position:sticky; top:0; z-index:50;
 }
 header h1{font-size:19px; margin:0; font-weight:700;}
+.badges{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
 .badge{
   background:rgba(255,255,255,.18); border-radius:999px; padding:4px 12px;
   font-size:13px; white-space:nowrap;
 }
+.badge.clickable{cursor:pointer; border:1px solid rgba(255,255,255,.28);}
+.badge.clickable:hover{background:rgba(255,255,255,.28);}
+.badge.gh-ok{background:#14532d;}
+.badge.gh-sync{background:#92400e;}
+.badge.gh-err{background:#991b1b;}
 main{max-width:900px; margin:0 auto; padding:14px;}
 .card{
   background:var(--card); border:1px solid var(--border); border-radius:12px;
@@ -83,15 +89,49 @@ tr.notdone select.status{background:var(--notdone); color:var(--notdone-t); font
   transition:opacity .25s; z-index:99;
 }
 .saved.show{opacity:.95;}
+
+/* نافذة إعدادات GitHub */
+.modal-backdrop{
+  position:fixed; inset:0; background:rgba(0,0,0,.45); display:none;
+  align-items:center; justify-content:center; padding:16px; z-index:120;
+}
+.modal-backdrop.open{display:flex;}
+.modal{
+  background:#fff; width:100%; max-width:480px; border-radius:14px;
+  border:1px solid var(--border); box-shadow:0 12px 32px rgba(0,0,0,.22);
+  padding:18px; max-height:92vh; overflow-y:auto;
+}
+.modal h2{margin:0 0 12px; font-size:18px; color:var(--text);}
+.field{margin-bottom:12px;}
+.field label{display:block; font-size:13px; font-weight:600; margin-bottom:5px; color:var(--text);}
+.field input[type="text"], .field input[type="password"]{
+  width:100%; padding:9px 10px; border:1px solid var(--border); border-radius:8px;
+  font-size:14px; font-family:inherit; direction:ltr; text-align:left;
+}
+.field input:focus{outline:2px solid var(--primary); border-color:var(--primary);}
+.field-row{display:flex; gap:10px;}
+.field-row .field{flex:1;}
+.check-line{display:flex; align-items:center; gap:8px; font-size:14px; margin:10px 0 14px; cursor:pointer;}
+.hint{font-size:12px; color:var(--muted); line-height:1.5; margin-top:4px;}
+.gh-msg{
+  font-size:13px; padding:8px 10px; border-radius:8px; margin-bottom:12px;
+  background:#f8fafc; border:1px solid var(--border); display:none;
+}
+.gh-msg.show{display:block;}
+.gh-msg.err{background:#fdeeee; border-color:#f3c1c1; color:#b91c1c;}
+.gh-msg.ok{background:#e7f6ee; border-color:#bfe6d2; color:#1a6b4a;}
+.modal-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;}
+
 @media (max-width:600px){
   header h1{font-size:16px;}
   thead th{top:56px;}
   button{padding:10px 12px; font-size:13px; flex:1;}
   input.num-input, select.status{min-width:110px; font-size:16px;}
   main{padding:10px;}
+  .field-row{flex-direction:column; gap:0;}
 }
 @media print{
-  header .toolbar, .toolbar, .saved, .row-del{display:none !important;}
+  header .badges, .toolbar, .saved, .row-del, .modal-backdrop{display:none !important;}
   body{background:#fff;}
   thead th{position:static;}
   .card{box-shadow:none;}
@@ -103,7 +143,10 @@ tr.notdone select.status{background:var(--notdone); color:var(--notdone-t); font
 
 <header>
   <h1>مسطرة المتابعة</h1>
-  <span class="badge" id="autoBadge">الحفظ التلقائي مفعّل</span>
+  <div class="badges">
+    <span class="badge" id="autoBadge">الحفظ التلقائي مفعّل</span>
+    <span class="badge clickable" id="ghBadge" title="إعدادات المزامنة مع GitHub">GitHub: غير مربوط</span>
+  </div>
 </header>
 
 <main>
@@ -122,6 +165,7 @@ tr.notdone select.status{background:var(--notdone); color:var(--notdone-t); font
     <button class="ghost" id="btnPdf">تصدير إلى PDF</button>
     <button class="ghost" id="btnWord">تصدير إلى Word</button>
     <button class="ghost" id="btnPrint">طباعة</button>
+    <button class="ghost" id="btnGhSettings">إعدادات GitHub</button>
     <button class="danger" id="btnClear">مسح الكل</button>
   </div>
 
@@ -143,14 +187,81 @@ tr.notdone select.status{background:var(--notdone); color:var(--notdone-t); font
 
 <div class="saved" id="savedToast">تم الحفظ ✓</div>
 
+<!-- نافذة إعدادات GitHub -->
+<div class="modal-backdrop" id="ghModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ghModalTitle">
+    <h2 id="ghModalTitle">إعدادات المزامنة التلقائية مع GitHub (.txt)</h2>
+
+    <div class="gh-msg" id="ghModalMsg"></div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="ghOwner">اسم المستخدم / المؤسسة (Owner)</label>
+        <input type="text" id="ghOwner" placeholder="username">
+      </div>
+      <div class="field">
+        <label for="ghRepo">اسم المستودع (Repository)</label>
+        <input type="text" id="ghRepo" placeholder="my-repo">
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="ghBranch">الفرع (Branch)</label>
+        <input type="text" id="ghBranch" placeholder="main">
+      </div>
+      <div class="field">
+        <label for="ghPath">مسار الملف (.txt)</label>
+        <input type="text" id="ghPath" placeholder="mastara.txt">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="ghToken">رمز الوصول الشخصي (GitHub Token)</label>
+      <input type="password" id="ghToken" placeholder="ghp_... أو github_pat_...">
+      <div class="hint">
+        يلزم رمز بصلاحية الكتابة على المحتوى (Contents: Read &amp; Write أو repo). يُحفظ الرمز محليًا في متصفحك فقط.
+      </div>
+    </div>
+
+    <label class="check-line">
+      <input type="checkbox" id="ghEnabled">
+      <span>تفعيل التحديث التلقائي لملف .txt عند أي إضافة أو تعديل</span>
+    </label>
+
+    <div class="modal-actions">
+      <button id="btnGhSave">حفظ ومزامنة</button>
+      <button class="secondary" id="btnGhLoad">تحميل من GitHub</button>
+      <button class="ghost" id="btnGhClose">إغلاق</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
 "use strict";
 var KEY = "mastara_data_v1";
+var GH_KEY = "mastara_gh_v1";
 var tbody = document.getElementById("tbody");
 var emptyMsg = document.getElementById("emptyMsg");
 var toast = document.getElementById("savedToast");
+var ghBadge = document.getElementById("ghBadge");
+var ghModal = document.getElementById("ghModal");
+var ghModalMsg = document.getElementById("ghModalMsg");
+
 var rows = []; // {n:"رقم", s:0|1}
+var ghCfg = {
+  enabled: false,
+  owner: "",
+  repo: "",
+  branch: "main",
+  path: "mastara.txt",
+  token: ""
+};
+var ghSha = null;
+var ghTimer = null;
+var ghSyncing = false;
+var ghPending = false;
 var saveTimer = null;
 
 function load(){
@@ -158,29 +269,57 @@ function load(){
     var raw = localStorage.getItem(KEY);
     if(raw){ var d = JSON.parse(raw); if(Array.isArray(d)) rows = d; }
   }catch(e){ rows = []; }
+
+  try{
+    var rawGh = localStorage.getItem(GH_KEY);
+    if(rawGh){
+      var g = JSON.parse(rawGh);
+      if(g && typeof g === "object"){
+        ghCfg.enabled = !!g.enabled;
+        ghCfg.owner = g.owner || "";
+        ghCfg.repo = g.repo || "";
+        ghCfg.branch = g.branch || "main";
+        ghCfg.path = g.path || "mastara.txt";
+        ghCfg.token = g.token || "";
+      }
+    }
+  }catch(e){}
 }
+
 function save(){
   clearTimeout(saveTimer);
   saveTimer = setTimeout(function(){
     try{
       localStorage.setItem(KEY, JSON.stringify(rows));
-      showToast();
+      showToast("تم الحفظ ✓");
     }catch(e){
       alert("تعذّر الحفظ: مساحة التخزين ممتلئة. صدّر ملف Word احتياطيًا ثم امسح بعض الأسطر.");
     }
   }, 250);
+  scheduleGitHubSync();
 }
+
 var toastT = null;
-function showToast(){
+function showToast(msg){
+  toast.textContent = msg || "تم الحفظ ✓";
   toast.classList.add("show");
   clearTimeout(toastT);
-  toastT = setTimeout(function(){ toast.classList.remove("show"); }, 1200);
+  toastT = setTimeout(function(){ toast.classList.remove("show"); }, 1400);
 }
 
 function esc(s){
   return String(s).replace(/[&<>"']/g, function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
   });
+}
+
+function getStats(){
+  var done = 0;
+  for(var i=0;i<rows.length;i++) if(rows[i].s) done++;
+  var total = rows.length;
+  var left = total - done;
+  var pct = total ? Math.round(done / total * 100) : 0;
+  return { total: total, done: done, left: left, pct: pct };
 }
 
 function render(){
@@ -205,12 +344,11 @@ function render(){
 }
 
 function updateStats(){
-  var done = 0;
-  for(var i=0;i<rows.length;i++) if(rows[i].s) done++;
-  document.getElementById("stTotal").textContent = rows.length;
-  document.getElementById("stDone").textContent = done;
-  document.getElementById("stLeft").textContent = rows.length - done;
-  document.getElementById("progress").style.width = rows.length ? (done/rows.length*100)+"%" : "0";
+  var st = getStats();
+  document.getElementById("stTotal").textContent = st.total;
+  document.getElementById("stDone").textContent = st.done;
+  document.getElementById("stLeft").textContent = st.left;
+  document.getElementById("progress").style.width = st.total ? (st.done/st.total*100)+"%" : "0";
 }
 
 tbody.addEventListener("input", function(e){
@@ -264,15 +402,38 @@ document.getElementById("btnClear").addEventListener("click", function(){
 document.getElementById("btnPrint").addEventListener("click", function(){ window.print(); });
 document.getElementById("btnPdf").addEventListener("click", function(){ window.print(); });
 
+/* --- تصدير إلى Word مع الإجمالي في النهاية --- */
 function exportWord(){
+  var st = getStats();
   var h = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl"><head><meta charset="utf-8"><title>مسطرة المتابعة</title>'
-    + '<style>body{font-family:Tahoma;direction:rtl;} table{border-collapse:collapse;width:100%;} th,td{border:1px solid #333;padding:6px;text-align:center;} th{background:#eee;}</style>'
-    + '</head><body dir="rtl"><h2>مسطرة المتابعة</h2><table><tr><th>ت</th><th>رقم المسطرة</th><th>الحالة</th></tr>';
+    + '<style>'
+    + 'body{font-family:Tahoma,Arial,sans-serif;direction:rtl;} '
+    + 'table{border-collapse:collapse;width:100%;margin-bottom:14px;} '
+    + 'th,td{border:1px solid #333;padding:7px;text-align:center;} '
+    + 'th{background:#eee;} '
+    + '.total-row td{background:#f3f4f6;font-weight:bold;} '
+    + '.summary-table th{background:#e7f6ee;color:#1a6b4a;}'
+    + '</style>'
+    + '</head><body dir="rtl"><h2>مسطرة المتابعة</h2>'
+    + '<table><thead><tr><th>ت</th><th>رقم المسطرة</th><th>الحالة</th></tr></thead><tbody>';
+
   for(var i=0;i<rows.length;i++){
     h += '<tr><td>'+(i+1)+'</td><td>'+esc(rows[i].n)+'</td><td>'+(rows[i].s ? "منجز" : "غير منجز")+'</td></tr>';
   }
-  h += '</table></body></html>';
-  var blob = new Blob(["﻿" + h], {type:"application/msword;charset=utf-8"});
+
+  h += '</tbody>'
+    + '<tfoot><tr class="total-row">'
+    + '<td colspan="2">الإجمالي الكلي للأسطر</td>'
+    + '<td>'+st.total+'</td>'
+    + '</tr></tfoot>'
+    + '</table>'
+    + '<table class="summary-table">'
+    + '<tr><th>إجمالي الأسطر</th><th>المنجَز</th><th>المتبقّي</th><th>نسبة الإنجاز</th></tr>'
+    + '<tr><td><b>'+st.total+'</b></td><td style="color:#1a6b4a;"><b>'+st.done+'</b></td><td style="color:#b91c1c;"><b>'+st.left+'</b></td><td><b>'+st.pct+'%</b></td></tr>'
+    + '</table>'
+    + '</body></html>';
+
+  var blob = new Blob(["\uFEFF" + h], {type:"application/msword;charset=utf-8"});
   var a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "مسطرة-المتابعة.doc";
@@ -282,9 +443,260 @@ function exportWord(){
 }
 document.getElementById("btnWord").addEventListener("click", exportWord);
 
+/* --- تنسيق ملف GitHub .txt ومزامنته --- */
+function buildTxtContent(){
+  var st = getStats();
+  var lines = [
+    "مسطرة المتابعة",
+    "========================================"
+  ];
+  if(!rows.length){
+    lines.push("(لا توجد أسطر)");
+  }else{
+    for(var i=0;i<rows.length;i++){
+      lines.push((i+1) + " | " + (rows[i].n || "-") + " | " + (rows[i].s ? "منجز" : "غير منجز"));
+    }
+  }
+  lines.push("========================================");
+  lines.push("الإجمالي: " + st.total + " | المنجز: " + st.done + " | المتبقي: " + st.left + " | الإنجاز: " + st.pct + "%");
+  lines.push("آخر تحديث: " + new Date().toLocaleString("ar-EG"));
+  return lines.join("\n") + "\n";
+}
+
+function parseTxtContent(txt){
+  var out = [];
+  var lines = txt.split(/\r?\n/);
+  for(var i=0;i<lines.length;i++){
+    var m = lines[i].match(/^\s*\d+\s*\|\s*(.*?)\s*\|\s*(منجز|غير منجز)\s*$/);
+    if(m){
+      var num = m[1] === "-" ? "" : m[1].replace(/[^0-9]/g, "");
+      var st = m[2] === "منجز" ? 1 : 0;
+      out.push({n: num, s: st});
+    }
+  }
+  return out;
+}
+
+function utf8ToBase64(str){
+  var bytes = new TextEncoder().encode(str);
+  var bin = "";
+  for(var i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function base64ToUtf8(b64){
+  var clean = b64.replace(/\s+/g, "");
+  var bin = atob(clean);
+  var bytes = new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function isGhConfigured(){
+  return !!(ghCfg.owner && ghCfg.repo && ghCfg.branch && ghCfg.path && ghCfg.token);
+}
+
+function setGhBadge(state, text){
+  ghBadge.className = "badge clickable" + (state ? " " + state : "");
+  ghBadge.textContent = text;
+}
+
+function refreshGhBadge(){
+  if(!isGhConfigured()){
+    setGhBadge("", "GitHub: غير مربوط");
+  }else if(!ghCfg.enabled){
+    setGhBadge("", "GitHub: متوقف مؤقتًا");
+  }else{
+    setGhBadge("gh-ok", "GitHub: جاهز ✓");
+  }
+}
+
+function ghApiUrl(){
+  var encodedPath = ghCfg.path.split("/").filter(Boolean).map(encodeURIComponent).join("/");
+  return "https://api.github.com/repos/" + encodeURIComponent(ghCfg.owner) + "/" + encodeURIComponent(ghCfg.repo) + "/contents/" + encodedPath;
+}
+
+function ghHeaders(){
+  return {
+    "Accept": "application/vnd.github+json",
+    "Authorization": "Bearer " + ghCfg.token,
+    "Content-Type": "application/json"
+  };
+}
+
+async function fetchRemoteFile(){
+  var url = ghApiUrl() + "?ref=" + encodeURIComponent(ghCfg.branch);
+  var res = await fetch(url, { headers: ghHeaders(), cache: "no-store" });
+  if(res.status === 404) return null;
+  if(!res.ok){
+    var errData = await res.json().catch(function(){ return {}; });
+    throw new Error(errData.message || ("HTTP " + res.status));
+  }
+  return await res.json();
+}
+
+async function putRemoteFile(contentStr, retry){
+  if(!ghSha){
+    var existing = await fetchRemoteFile();
+    ghSha = existing ? existing.sha : null;
+  }
+  var body = {
+    message: "تحديث مسطرة المتابعة (" + rows.length + " سطر)",
+    content: utf8ToBase64(contentStr),
+    branch: ghCfg.branch
+  };
+  if(ghSha) body.sha = ghSha;
+
+  var res = await fetch(ghApiUrl(), {
+    method: "PUT",
+    headers: ghHeaders(),
+    body: JSON.stringify(body)
+  });
+
+  if((res.status === 409 || res.status === 422) && !retry){
+    ghSha = null;
+    return await putRemoteFile(contentStr, true);
+  }
+
+  if(!res.ok){
+    var errData = await res.json().catch(function(){ return {}; });
+    throw new Error(errData.message || ("HTTP " + res.status));
+  }
+  var data = await res.json();
+  if(data && data.content && data.content.sha) ghSha = data.content.sha;
+  return data;
+}
+
+function scheduleGitHubSync(){
+  if(!ghCfg.enabled || !isGhConfigured()) return;
+  clearTimeout(ghTimer);
+  setGhBadge("gh-sync", "GitHub: بانتظار المزامنة...");
+  ghTimer = setTimeout(syncToGitHub, 1500);
+}
+
+async function syncToGitHub(){
+  if(!ghCfg.enabled || !isGhConfigured()) return;
+  if(ghSyncing){ ghPending = true; return; }
+
+  ghSyncing = true;
+  setGhBadge("gh-sync", "GitHub: جاري التحديث...");
+  try{
+    await putRemoteFile(buildTxtContent(), false);
+    setGhBadge("gh-ok", "GitHub: محدّث ✓");
+    showToast("تم تحديث ملف GitHub ✓");
+  }catch(e){
+    setGhBadge("gh-err", "GitHub: خطأ في المزامنة");
+    console.error("GitHub sync error:", e);
+  }finally{
+    ghSyncing = false;
+    if(ghPending){
+      ghPending = false;
+      syncToGitHub();
+    }
+  }
+}
+
+/* --- نافذة إعدادات GitHub --- */
+function showModalMsg(text, type){
+  ghModalMsg.textContent = text;
+  ghModalMsg.className = "gh-msg show " + (type || "");
+}
+function hideModalMsg(){
+  ghModalMsg.className = "gh-msg";
+}
+
+function openGhModal(){
+  hideModalMsg();
+  document.getElementById("ghOwner").value = ghCfg.owner;
+  document.getElementById("ghRepo").value = ghCfg.repo;
+  document.getElementById("ghBranch").value = ghCfg.branch || "main";
+  document.getElementById("ghPath").value = ghCfg.path || "mastara.txt";
+  document.getElementById("ghToken").value = ghCfg.token;
+  document.getElementById("ghEnabled").checked = ghCfg.enabled;
+  ghModal.classList.add("open");
+}
+
+function readModalToCfg(){
+  var newOwner = document.getElementById("ghOwner").value.trim();
+  var newRepo = document.getElementById("ghRepo").value.trim();
+  var newBranch = document.getElementById("ghBranch").value.trim() || "main";
+  var newPath = document.getElementById("ghPath").value.trim().replace(/^\/+/, "") || "mastara.txt";
+  var newToken = document.getElementById("ghToken").value.trim();
+  var newEnabled = document.getElementById("ghEnabled").checked;
+
+  if(newOwner !== ghCfg.owner || newRepo !== ghCfg.repo || newBranch !== ghCfg.branch || newPath !== ghCfg.path){
+    ghSha = null;
+  }
+
+  ghCfg.owner = newOwner;
+  ghCfg.repo = newRepo;
+  ghCfg.branch = newBranch;
+  ghCfg.path = newPath;
+  ghCfg.token = newToken;
+  ghCfg.enabled = newEnabled;
+  localStorage.setItem(GH_KEY, JSON.stringify(ghCfg));
+}
+
+document.getElementById("btnGhSettings").addEventListener("click", openGhModal);
+ghBadge.addEventListener("click", openGhModal);
+document.getElementById("btnGhClose").addEventListener("click", function(){ ghModal.classList.remove("open"); });
+ghModal.addEventListener("click", function(e){ if(e.target === ghModal) ghModal.classList.remove("open"); });
+
+document.getElementById("btnGhSave").addEventListener("click", async function(){
+  readModalToCfg();
+  if(!isGhConfigured()){
+    showModalMsg("يرجى ملء جميع الحقول المطلوبة.", "err");
+    refreshGhBadge();
+    return;
+  }
+  refreshGhBadge();
+  showModalMsg("جاري حفظ الإعدادات وتحديث الملف على GitHub...", "");
+  try{
+    ghSyncing = true;
+    setGhBadge("gh-sync", "GitHub: جاري التحديث...");
+    await putRemoteFile(buildTxtContent(), false);
+    setGhBadge("gh-ok", "GitHub: محدّث ✓");
+    showModalMsg("تم الحفظ وتحديث ملف " + ghCfg.path + " بنجاح ✓", "ok");
+  }catch(e){
+    setGhBadge("gh-err", "GitHub: خطأ في المزامنة");
+    showModalMsg("فشل التحديث: " + e.message, "err");
+  }finally{
+    ghSyncing = false;
+  }
+});
+
+document.getElementById("btnGhLoad").addEventListener("click", async function(){
+  readModalToCfg();
+  if(!isGhConfigured()){
+    showModalMsg("يرجى إدخال بيانات المستودع والرمز أولًا.", "err");
+    return;
+  }
+  showModalMsg("جاري تحميل الملف من GitHub...", "");
+  try{
+    var file = await fetchRemoteFile();
+    if(!file){
+      showModalMsg("الملف غير موجود بعد على GitHub.", "err");
+      return;
+    }
+    ghSha = file.sha;
+    var text = base64ToUtf8(file.content || "");
+    var parsed = parseTxtContent(text);
+    if(confirm("تم العثور على " + parsed.length + " سطر في الملف. هل تريد استبدال الجدول الحالي بها؟")){
+      rows = parsed;
+      render();
+      localStorage.setItem(KEY, JSON.stringify(rows));
+      setGhBadge("gh-ok", "GitHub: محدّث ✓");
+      showModalMsg("تم استيراد " + parsed.length + " سطر بنجاح ✓", "ok");
+    }
+  }catch(e){
+    showModalMsg("تعذّر التحميل: " + e.message, "err");
+  }
+});
+
 load();
 if(!rows.length){ rows.push({n:"", s:0}); }
 render();
+refreshGhBadge();
 })();
 </script>
 </body>
